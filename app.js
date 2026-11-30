@@ -124,13 +124,14 @@
   }
 
   // ---------------------------------------------------------------- avisos firmados
-  var PARA = '';
+  var PARA = '', AV_TIT = '', AV_TXT = '', PAGOS = {};
   function vistaAvisos() {
-    var ops = '<optgroup label="Grupos">' + GRUPOS.map(function (g) { return '<option value="' + g + '"' + (PARA === g ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</optgroup>' +
+    var ops = (PARA && !D.estudiantes.some(function (e) { return e.codigo === PARA; }) && GRUPOS.indexOf(PARA) < 0 ? '<option value="' + esc(PARA) + '" selected>' + esc(((D.padron || []).filter(function (p) { return p.codigo === PARA; })[0] || { nombre: PARA }).nombre) + '</option>' : '') +
+      '<optgroup label="Grupos">' + GRUPOS.map(function (g) { return '<option value="' + g + '"' + (PARA === g ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</optgroup>' +
       '<optgroup label="Un estudiante">' + D.estudiantes.map(function (e) { return '<option value="' + esc(e.codigo) + '"' + (PARA === e.codigo ? ' selected' : '') + '>' + esc(e.nombre) + '</option>'; }).join('') + '</optgroup>';
     return '<div class="card"><h2>Enviar un aviso</h2><div class="small muted">Llega a la app de los destinatarios (y a su celular, si activaron los avisos), firmado con tu nombre.</div>' +
-      '<label>Para<select id="a-para">' + ops + '</select></label><label>Título<input id="a-tit" maxlength="120" placeholder="Por ejemplo: Vencimiento del trabajo escrito"></label>' +
-      '<label>Texto<textarea id="a-txt" maxlength="1500" placeholder="Escribe el aviso"></textarea></label>' +
+      '<label>Para<select id="a-para">' + ops + '</select></label><label>Título<input id="a-tit" maxlength="120" placeholder="Por ejemplo: Vencimiento del trabajo escrito" value="' + esc(AV_TIT) + '"></label>' +
+      '<label>Texto<textarea id="a-txt" maxlength="1500" placeholder="Escribe el aviso">' + esc(AV_TXT) + '</textarea></label>' +
       '<div class="small muted" style="margin-top:6px">Se firmará: — ' + esc(D.yo.nombre) + (D.yo.director ? ', Dirección' : ', equipo docente') + '</div>' +
       '<button class="btn" id="a-enviar" style="width:100%;margin-top:12px">Enviar aviso</button><div id="a-msj" class="small" style="margin-top:8px"></div></div>';
   }
@@ -141,9 +142,23 @@
     var ops = '<option value="">Elige a una persona del Padrón…</option>' + (D.padron || []).map(function (p) {
       return '<option value="' + esc(p.codigo) + '"' + (COMO === p.codigo ? ' selected' : '') + '>' + esc(p.nombre) + ' · ' + esc(p.tipo) + '</option>';
     }).join('');
-    return '<div class="card"><h2>Ver la app como…</h2><div class="small muted">Muestra los contenidos de la Escuela tal como los ve esa persona en su app (sin pagos). Es solo lectura: los botones no registran cambios.</div>' +
-      '<label>Persona<select id="c-sel">' + ops + '</select></label></div>' +
+    return '<div class="card"><h2>Ver la app como…</h2><div class="small muted">Muestra su app tal como la ve esa persona, con sus contenidos y su situación de pagos. Es solo lectura: los botones no registran cambios.</div>' +
+      '<label>Persona<select id="c-sel">' + ops + '</select></label>' + (COMO ? tarjetaPagos() : '') + '</div>' +
       (COMO ? '<iframe class="marco" src="' + esc(APP) + '?como=' + encodeURIComponent(K) + '&c=' + encodeURIComponent(COMO) + '&r=' + Date.now() + '" title="Vista de la app"></iframe>' : '');
+  }
+
+  function tarjetaPagos() {
+    var p = PAGOS[COMO];
+    if (!p) return '<div class="small muted" style="margin-top:10px">Consultando su situación de pagos…</div>';
+    if (!p.aplica) return '<div class="small muted" style="margin-top:10px">' + esc(p.texto) + '</div>';
+    return '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><b>Pagos:</b> ' + (p.aldia ? '<span class="est est-ok">Al día</span>' : '<span class="small">' + esc(p.texto) + '</span>') +
+      (p.aviso ? '<button class="btn" id="recordar" style="width:100%;margin-top:10px">Enviar recordatorio de pago</button>' : '') + '</div>';
+  }
+  function cargarPagos(cod) {
+    if (!cod) return;
+    PAGOS[cod] = null;
+    enviar({ a: 'acadPagos', c: cod }).then(function (d) { PAGOS[cod] = d; if (SEC === 'como' && COMO === cod) pintar(); })
+      .catch(function (e) { PAGOS[cod] = { aplica: false, texto: e.message }; if (SEC === 'como' && COMO === cod) pintar(); });
   }
 
   // ---------------------------------------------------------------- acciones
@@ -151,9 +166,11 @@
     if ($('buscar')) $('buscar').oninput = function () { $('lista').innerHTML = listaEst(this.value); enlazar(); };
     document.querySelectorAll('[data-est]').forEach(function (b) { b.onclick = function () { abrirEstudiante(b.getAttribute('data-est')); }; });
     if ($('volver')) $('volver').onclick = function () { EST = null; pintar(); };
-    document.querySelectorAll('[data-avisar]').forEach(function (b) { b.onclick = function () { PARA = b.getAttribute('data-avisar'); SEC = 'avi'; EST = null; pintar(); }; });
+    document.querySelectorAll('[data-avisar]').forEach(function (b) { b.onclick = function () { PARA = b.getAttribute('data-avisar'); AV_TIT = AV_TXT = ''; SEC = 'avi'; EST = null; pintar(); }; });
     document.querySelectorAll('[data-ver]').forEach(function (b) { b.onclick = function () { COMO = b.getAttribute('data-ver'); SEC = 'como'; EST = null; pintar(); }; });
     if ($('c-sel')) $('c-sel').onchange = function () { COMO = this.value; pintar(); };
+    if (SEC === 'como' && COMO && !(COMO in PAGOS)) cargarPagos(COMO);
+    if ($('recordar')) $('recordar').onclick = function () { var p = PAGOS[COMO]; PARA = COMO; AV_TIT = 'Recordatorio de pago'; AV_TXT = p.aviso; SEC = 'avi'; pintar(); window.scrollTo(0, 0); };
     var revisar = function (fila, accion) {
       var nota = ((document.querySelector('[data-nota="' + fila + '"]') || {}).value || '').trim(), msj = document.querySelector('[data-msj="' + fila + '"]');
       if (accion === 'Rehacer' && !nota) { msj.textContent = 'Escribe en la nota qué debe rehacer el estudiante.'; return; }
@@ -173,7 +190,7 @@
       bt.disabled = true; $('a-msj').textContent = 'Enviando…';
       enviar({ a: 'acadAviso', para: para, titulo: tit, texto: txt }).then(function () {
         $('a-msj').innerHTML = '<span style="color:#1e6b3a">Aviso enviado. Llega a la app enseguida y al celular dentro de los 15 minutos.</span>';
-        $('a-tit').value = ''; $('a-txt').value = ''; bt.disabled = false;
+        $('a-tit').value = ''; $('a-txt').value = ''; AV_TIT = AV_TXT = ''; bt.disabled = false;
       }).catch(function (e) { $('a-msj').textContent = e.message; bt.disabled = false; });
     };
   }
