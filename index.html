@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VernetO Académico</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2f5d55">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#f4f1ec;--ink:#1f2b2a;--muted:#62706e;--card:#fffdf9;--line:#e2ddd4;--accent:#2f5d55;--soft:#e4efec;
+    --ok:#2f7a55;--okbg:#e5f3ea;--bad:#b23a3a;--badbg:#fbe8e6;--warn:#8f5a0c;--warnbg:#fdf1dc;--grey:#eceae5}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+  header{padding:16px 16px 4px;text-align:center}
+  header img{width:92px;height:92px;border-radius:50%;display:block;margin:0 auto 6px;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+  .school{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:600}
+  h1{font-family:Fraunces,serif;font-weight:700;font-size:28px;margin:4px 0 0}
+  .yo{color:var(--muted);font-size:14px;margin-top:4px}
+  main{max-width:760px;margin:0 auto;padding:8px 14px 60px}
+  .tabs{display:flex;gap:6px;background:var(--grey);border-radius:12px;padding:4px;margin:8px 0 12px;position:sticky;top:0;z-index:5}
+  .tabs button{flex:1;background:transparent;color:var(--ink);font-weight:600;padding:10px 4px;border-radius:9px;font-size:14px}
+  .tabs button.on{background:var(--accent);color:#fff}
+  .tabs .n{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#e07a1f;color:#fff;font-size:12px;margin-left:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:12px}
+  .card h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 10px;font-weight:600}
+  .card h3{margin:0 0 4px;font-size:17px}
+  button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:11px 14px;font-weight:700;font-size:15px}
+  button:active{transform:scale(.98)} button:disabled{opacity:.55}
+  .btn{background:var(--accent);color:#fff}
+  .btn.sec{background:var(--grey);color:var(--ink)}
+  .btn.ok{background:var(--ok)} .btn.mal{background:var(--bad)}
+  .acciones{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px} .acciones button{flex:1;min-width:120px}
+  .small{font-size:13px} .muted{color:var(--muted)}
+  .aviso{border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:15px;line-height:1.45}
+  .aviso.bad{background:var(--badbg);color:#7a2424} .aviso.ok{background:var(--okbg);color:#1d4d35} .aviso.warn{background:var(--warnbg);color:#5e3b05}
+  .est{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+  .est-ok{background:#e3f4e8;color:#1e6b3a} .est-cur{background:#e5eef9;color:#1d4f87} .est-pen{background:#fff3df;color:#8a5a00} .est-mal{background:var(--badbg);color:var(--bad)}
+  .fila{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+  .fila:first-child{border-top:0}
+  .fila .l{min-width:0}
+  a{color:#1155cc;word-break:break-word}
+  .estu{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 4px;border-top:1px solid var(--line);cursor:pointer}
+  .estu:first-child{border-top:0}
+  .estu:hover{background:#f7f4ef}
+  input,select,textarea{font:inherit;width:100%;padding:10px;border:1px solid #cfd8d6;border-radius:10px;background:#fff;margin-top:4px}
+  textarea{min-height:110px;resize:vertical}
+  label{display:block;margin-top:10px;font-size:14px;font-weight:600}
+  .sem{border-left:6px solid #ccc;padding-left:10px;margin:10px 0}
+  .volver{background:transparent;color:var(--accent);padding:6px 0;font-size:15px}
+  .equipo{white-space:pre-line;background:#f4f7f6;border-radius:8px;padding:6px 8px;margin-top:6px}
+  .marco{width:100%;height:78vh;border:1px solid var(--line);border-radius:16px;background:#fff;margin-top:10px}
+  .oculto{display:none!important}
+  .vacio{color:var(--muted);text-align:center;padding:24px 8px}
+</style>
+</head>
+<body>
+<header>
+  <img src="logo-esa.jpg" alt="Escuela de Sociopsicodrama de las Américas · VernetO Psicodrama">
+  <div class="school">Escuela de Sociopsicodrama de las Américas</div>
+  <h1>VernetO Académico</h1>
+  <div class="yo" id="yo"></div>
+</header>
+<main>
+  <div class="tabs oculto" id="tabs"></div>
+  <div id="vista"><div class="vacio">Cargando…</div></div>
+</main>
+<script src="config.js?v=1"></script>
+<script src="app.js?v=1"></script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});</script>
+</body>
+</html>
