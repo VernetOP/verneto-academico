@@ -143,7 +143,7 @@
     }).join('');
     return '<div class="card"><h2>Ver la app como…</h2><div class="small muted">Muestra los contenidos de la Escuela tal como los ve esa persona en su app (sin pagos). Es solo lectura: los botones no registran cambios.</div>' +
       '<label>Persona<select id="c-sel">' + ops + '</select></label></div>' +
-      (COMO ? '<iframe class="marco" src="' + esc(APP) + '?como=' + encodeURIComponent(K) + '&c=' + encodeURIComponent(COMO) + '" title="Vista de la app"></iframe>' : '');
+      (COMO ? '<iframe class="marco" src="' + esc(APP) + '?como=' + encodeURIComponent(K) + '&c=' + encodeURIComponent(COMO) + '&r=' + Date.now() + '" title="Vista de la app"></iframe>' : '');
   }
 
   // ---------------------------------------------------------------- acciones

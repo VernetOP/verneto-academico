@@ -1,5 +1,5 @@
-const C='vacad-v1';
-const BASE=['./','index.html','app.js?v=1','config.js?v=1','manifest.json','logo-esa.jpg','icon-192.png'];
+const C='vacad-v2';
+const BASE=['./','index.html','app.js?v=2','config.js?v=2','manifest.json','logo-esa.jpg','icon-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(BASE)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{
