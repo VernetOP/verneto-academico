@@ -35,8 +35,7 @@
   }
   function pintarTabs() {
     var t = $('tabs'), n = D.porRevisar.length;
-    var secs = [['rev', 'Por revisar' + (n ? '<span class="n">' + n + '</span>' : '')], ['est', 'Estudiantes'], ['avi', 'Avisos']];
-    if (D.yo.director) secs.push(['como', 'Ver como']);
+    var secs = [['rev', 'Por revisar' + (n ? '<span class="n">' + n + '</span>' : '')], ['est', 'Integrantes'], ['avi', 'Avisos']];
     t.classList.remove('oculto');
     t.innerHTML = secs.map(function (s) { return '<button data-s="' + s[0] + '" class="' + (SEC === s[0] ? 'on' : '') + '">' + s[1] + '</button>'; }).join('');
     t.querySelectorAll('button').forEach(function (b) { b.onclick = function () { SEC = b.getAttribute('data-s'); EST = null; pintar(); window.scrollTo(0, 0); }; });
@@ -47,7 +46,6 @@
     if (SEC === 'rev') h = vistaRevisar();
     else if (SEC === 'est') h = EST ? vistaEstudiante() : vistaEstudiantes();
     else if (SEC === 'avi') h = vistaAvisos();
-    else if (SEC === 'como') h = vistaComo();
     $('vista').innerHTML = h;
     enlazar();
   }
@@ -80,25 +78,40 @@
   }
 
   // ---------------------------------------------------------------- estudiantes
+  var ABIERTOS = {}, FILTRO = '';
+  function personas() {
+    var g = [['Estudiantes', D.estudiantes.map(function (e) { e.tipo = 'est'; return e; })]];
+    if (D.yo.director) {
+      var as = D.asociados || [];
+      g.push(['Asociados Activos', as.filter(function (x) { return x.grupo === 'Activo'; })]);
+      g.push(['Asociados Libres', as.filter(function (x) { return x.grupo === 'Libre'; })]);
+    }
+    return g;
+  }
   function vistaEstudiantes() {
-    if (!D.estudiantes.length) return '<div class="card"><div class="vacio">No hay estudiantes en el seguimiento.</div></div>';
-    return '<div class="card"><input id="buscar" placeholder="Buscar por nombre o código"><div id="lista" style="margin-top:8px">' + listaEst('') + '</div></div>';
+    return '<div class="card"><input id="buscar" placeholder="Buscar por nombre o código" value="' + esc(FILTRO) + '"></div><div id="lista">' + listaEst(FILTRO) + '</div>';
   }
   function listaEst(f) {
     f = f.toLowerCase();
-    return D.estudiantes.filter(function (e) { return !f || (e.nombre + ' ' + e.codigo).toLowerCase().indexOf(f) >= 0; }).map(function (e) {
-      return '<div class="estu" data-est="' + esc(e.codigo) + '"><div><b>' + esc(e.nombre) + '</b><div class="small muted">' + esc(e.codigo) + ' · ' + esc(e.grupo || '—') +
-        (e.nivel ? ' · Nivel ' + esc(e.nivel) : '') + (e.semestre ? ' · ' + esc(e.semestre) : '') + '</div></div>' +
-        (e.pendientes ? '<span class="est est-cur">' + e.pendientes + ' por revisar</span>' : '<span class="muted">›</span>') + '</div>';
-    }).join('') || '<div class="vacio">Sin resultados.</div>';
+    return personas().map(function (g) {
+      var l = g[1].filter(function (e) { return !f || (e.nombre + ' ' + e.codigo).toLowerCase().indexOf(f) >= 0; });
+      var filas = l.map(function (e) {
+        var sub = e.tipo === 'est' ? esc(e.codigo) + ' · ' + esc(e.grupo || '—') + (e.nivel ? ' · Nivel ' + esc(e.nivel) : '') + (e.semestre ? ' · ' + esc(e.semestre) : '') : esc(e.codigo) + ' · Asociado ' + esc(e.grupo);
+        return '<div class="estu" data-est="' + esc(e.codigo) + '" data-g="' + esc(g[0]) + '"><div><b>' + esc(e.nombre) + '</b><div class="small muted">' + sub + '</div></div>' +
+          (e.pendientes ? '<span class="est est-cur">' + e.pendientes + ' por revisar</span>' : '<span class="muted">›</span>') + '</div>';
+      }).join('') || '<div class="vacio">' + (f ? 'Sin resultados.' : 'Nadie en este grupo.') + '</div>';
+      return '<details class="card grupo" data-grupo="' + esc(g[0]) + '"' + (ABIERTOS[g[0]] || (f && l.length) ? ' open' : '') + '><summary><b>' + esc(g[0]) + '</b> <span class="muted small">(' + l.length + ')</span></summary>' + filas + '</details>';
+    }).join('');
   }
   function vistaEstudiante() {
     var e = EST.persona, a = EST.ac;
+    if (e.tipo !== 'est') a = { legajo: '' };
     if (!a) return '<button class="volver" id="volver">‹ Volver</button><div class="card"><div class="vacio">Cargando…</div></div>';
     var h = '<button class="volver" id="volver">‹ Volver a la lista</button><div class="card"><h3>' + esc(e.nombre) + '</h3><div class="small muted">' + esc(e.codigo) + ' · ' + esc(e.grupo || '—') +
       (e.semestre ? ' · Semestre en curso: ' + esc(e.semestre) : '') + '</div>' +
-      (a.legajo ? '<div style="margin-top:8px"><a href="' + esc(a.legajo) + '" target="_blank" rel="noopener">Abrir su legajo</a></div>' : '<div class="small muted" style="margin-top:8px">Sin legajo vinculado.</div>') +
-      '<div class="acciones"><button class="btn sec" data-avisar="' + esc(e.codigo) + '">Enviarle un aviso</button>' + (D.yo.director ? '<button class="btn sec" data-ver="' + esc(e.codigo) + '">Ver su app</button>' : '') + '</div></div>';
+      (e.tipo !== 'est' ? '' : a.legajo ? '<div style="margin-top:8px"><a href="' + esc(a.legajo) + '" target="_blank" rel="noopener">Abrir su legajo</a></div>' : '<div class="small muted" style="margin-top:8px">Sin legajo vinculado.</div>') +
+      '<div class="acciones"><button class="btn sec" data-avisar="' + esc(e.codigo) + '">Enviarle un aviso</button>' + '</div></div>';
+    if (e.tipo !== 'est') return h + tarjetaPagos(e.codigo);
     h += '<div class="card"><h2>Semestres</h2>' + a.semestres.map(function (s) {
       return '<div class="sem" style="border-color:' + (TONO[s.color] || '#ccc') + '"><b>' + esc(s.color) + '</b> <span class="small muted">' + (s.cursado ? 'Cursado ' + esc(s.cursado) : 'Sin cursar') + '</span>' +
         s.modulos.map(function (m) { return '<div class="fila"><div class="l small">' + esc(m.cod) + '. ' + esc(m.nombre) + '</div>' + chip(m.estado) + '</div>'; }).join('') + '</div>';
@@ -114,11 +127,17 @@
     h += bloque('Acreditación del rol', a.acreditaciones, function (x) { return 'Nivel ' + x.nivel + ' · ' + esc(x.rol) + ' · '; });
     h += bloque('Tesis y pasantías', (a.pasantia ? [a.pasantia] : []).concat(a.tesis));
     if (a.entregas.length) h += '<div class="card"><h2>Historial de entregas</h2></div>' + a.entregas.map(function (x) { return tarjetaEntrega(x, true); }).join('');
+    if (D.yo.director) h += tarjetaPagos(e.codigo);
     return h;
   }
-  function abrirEstudiante(cod) {
-    var p = D.estudiantes.filter(function (e) { return e.codigo === cod; })[0]; if (!p) return;
-    EST = { persona: p, ac: null }; pintar(); window.scrollTo(0, 0);
+  function abrirEstudiante(cod, grupo) {
+    var p = null;
+    personas().forEach(function (g) { if (!p && (!grupo || g[0] === grupo)) p = g[1].filter(function (e) { return e.codigo === cod; })[0] || null; });
+    if (!p) return;
+    if (p.tipo !== 'est') p.tipo = 'aso';
+    EST = { persona: p, ac: null }; if (D.yo.director && !(cod in PAGOS)) cargarPagos(cod);
+    pintar(); window.scrollTo(0, 0);
+    if (p.tipo !== 'est') return;
     enviar({ a: 'acadEstudiante', c: cod }).then(function (d) { if (EST && EST.persona.codigo === cod) { EST.ac = d.academico; pintar(); } })
       .catch(function (e) { $('vista').innerHTML = '<button class="volver" id="volver">‹ Volver</button><div class="aviso bad">' + esc(e.message) + '</div>'; enlazar(); });
   }
@@ -126,9 +145,10 @@
   // ---------------------------------------------------------------- avisos firmados
   var PARA = '', AV_TIT = '', AV_TXT = '', PAGOS = {};
   function vistaAvisos() {
-    var ops = (PARA && !D.estudiantes.some(function (e) { return e.codigo === PARA; }) && GRUPOS.indexOf(PARA) < 0 ? '<option value="' + esc(PARA) + '" selected>' + esc(((D.padron || []).filter(function (p) { return p.codigo === PARA; })[0] || { nombre: PARA }).nombre) + '</option>' : '') +
+    var ops = (PARA && !D.estudiantes.concat(D.asociados || []).some(function (e) { return e.codigo === PARA; }) && GRUPOS.indexOf(PARA) < 0 ? '<option value="' + esc(PARA) + '" selected>' + esc(((D.padron || []).filter(function (p) { return p.codigo === PARA; })[0] || { nombre: PARA }).nombre) + '</option>' : '') +
       '<optgroup label="Grupos">' + GRUPOS.map(function (g) { return '<option value="' + g + '"' + (PARA === g ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</optgroup>' +
       '<optgroup label="Un estudiante">' + D.estudiantes.map(function (e) { return '<option value="' + esc(e.codigo) + '"' + (PARA === e.codigo ? ' selected' : '') + '>' + esc(e.nombre) + '</option>'; }).join('') + '</optgroup>';
+    if ((D.asociados || []).length) ops += '<optgroup label="Un asociado">' + D.asociados.map(function (e) { return '<option value="' + esc(e.codigo) + '"' + (PARA === e.codigo ? ' selected' : '') + '>' + esc(e.nombre) + '</option>'; }).join('') + '</optgroup>';
     return '<div class="card"><h2>Enviar un aviso</h2><div class="small muted">Llega a la app de los destinatarios (y a su celular, si activaron los avisos), firmado con tu nombre.</div>' +
       '<label>Para<select id="a-para">' + ops + '</select></label><label>Título<input id="a-tit" maxlength="120" placeholder="Por ejemplo: Vencimiento del trabajo escrito" value="' + esc(AV_TIT) + '"></label>' +
       '<label>Texto<textarea id="a-txt" maxlength="1500" placeholder="Escribe el aviso">' + esc(AV_TXT) + '</textarea></label>' +
@@ -136,41 +156,37 @@
       '<button class="btn" id="a-enviar" style="width:100%;margin-top:12px">Enviar aviso</button><div id="a-msj" class="small" style="margin-top:8px"></div></div>';
   }
 
-  // ---------------------------------------------------------------- ver como (dirección)
-  var COMO = '';
-  function vistaComo() {
-    var ops = '<option value="">Elige a una persona del Padrón…</option>' + (D.padron || []).map(function (p) {
-      return '<option value="' + esc(p.codigo) + '"' + (COMO === p.codigo ? ' selected' : '') + '>' + esc(p.nombre) + ' · ' + esc(p.tipo) + '</option>';
-    }).join('');
-    return '<div class="card"><h2>Ver la app como…</h2><div class="small muted">Muestra su app tal como la ve esa persona, con sus contenidos y su situación de pagos. Es solo lectura: los botones no registran cambios.</div>' +
-      '<label>Persona<select id="c-sel">' + ops + '</select></label>' + (COMO ? tarjetaPagos() : '') + '</div>' +
-      (COMO ? '<iframe class="marco" src="' + esc(APP) + '?como=' + encodeURIComponent(K) + '&c=' + encodeURIComponent(COMO) + '&r=' + Date.now() + '" title="Vista de la app"></iframe>' : '');
-  }
-
-  function tarjetaPagos() {
-    var p = PAGOS[COMO];
-    if (!p) return '<div class="small muted" style="margin-top:10px">Consultando su situación de pagos…</div>';
-    if (!p.aplica) return '<div class="small muted" style="margin-top:10px">' + esc(p.texto) + '</div>';
-    return '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><b>Pagos:</b> ' + (p.aldia ? '<span class="est est-ok">Al día</span>' : '<span class="small">' + esc(p.texto) + '</span>') +
-      (p.aviso ? '<button class="btn" id="recordar" style="width:100%;margin-top:10px">Enviar recordatorio de pago</button>' : '') + '</div>';
+  // ---------------------------------------------------------------- estado financiero (dirección)
+  function tarjetaPagos(cod) {
+    var p = PAGOS[cod], h = '<div class="card"><h2>Estado financiero</h2>';
+    if (!p) return h + '<div class="small muted">Consultando su estado de cuenta…</div></div>';
+    if (!p.aplica) return h + '<div class="small muted">' + esc(p.texto) + '</div></div>';
+    h += '<div class="fila" style="padding-top:0"><div class="l small">' + (p.aldia ? 'No tiene pagos pendientes.' : esc(p.texto)) + '</div>' +
+      (p.aldia ? '<span class="est est-ok">Al día</span>' : p.vencido ? '<span class="est est-mal">Debe pagos</span>' : '<span class="est est-pen">Cuota del mes pendiente</span>') + '</div>';
+    if (p.historial && p.historial.length) h += '<details style="margin-top:8px"><summary class="small"><b>Estado de cuenta por mes</b></summary>' +
+      (p.saldoAnterior ? '<div class="fila"><div class="l small">Saldo anterior</div><span class="small">' + esc(p.saldoAnterior) + '</span></div>' : '') +
+      p.historial.map(function (m) {
+        return '<div class="fila"><div class="l small"><b>' + esc(m.mes) + '</b><div class="muted">Corresponde ' + esc(m.corresponde) + ' · pagado ' + esc(m.pagado) + (m.debe ? ' · debe ' + esc(m.debe) : '') + '</div></div>' +
+          '<span class="est est-' + (m.estado === 'Pagado' ? 'ok' : m.estado === 'Adeudado' ? 'mal' : 'pen') + '">' + esc(m.estado) + '</span></div>';
+      }).join('') + '</details>';
+    if (p.aviso) h += '<button class="btn" id="recordar" data-cod="' + esc(cod) + '" style="width:100%;margin-top:10px">Enviar recordatorio de pago</button>';
+    return h + '</div>';
   }
   function cargarPagos(cod) {
-    if (!cod) return;
     PAGOS[cod] = null;
-    enviar({ a: 'acadPagos', c: cod }).then(function (d) { PAGOS[cod] = d; if (SEC === 'como' && COMO === cod) pintar(); })
-      .catch(function (e) { PAGOS[cod] = { aplica: false, texto: e.message }; if (SEC === 'como' && COMO === cod) pintar(); });
+    var listo = function () { if (EST && EST.persona.codigo === cod) pintar(); };
+    enviar({ a: 'acadPagos', c: cod }).then(function (d) { PAGOS[cod] = d; listo(); })
+      .catch(function (e) { PAGOS[cod] = { aplica: false, texto: e.message }; listo(); });
   }
 
   // ---------------------------------------------------------------- acciones
   function enlazar() {
-    if ($('buscar')) $('buscar').oninput = function () { $('lista').innerHTML = listaEst(this.value); enlazar(); };
-    document.querySelectorAll('[data-est]').forEach(function (b) { b.onclick = function () { abrirEstudiante(b.getAttribute('data-est')); }; });
+    if ($('buscar')) $('buscar').oninput = function () { FILTRO = this.value; $('lista').innerHTML = listaEst(this.value); enlazar(); };
+    document.querySelectorAll('details.grupo').forEach(function (d) { d.ontoggle = function () { if (!FILTRO) ABIERTOS[d.getAttribute('data-grupo')] = d.open; }; });
+    document.querySelectorAll('[data-est]').forEach(function (b) { b.onclick = function () { abrirEstudiante(b.getAttribute('data-est'), b.getAttribute('data-g')); }; });
     if ($('volver')) $('volver').onclick = function () { EST = null; pintar(); };
     document.querySelectorAll('[data-avisar]').forEach(function (b) { b.onclick = function () { PARA = b.getAttribute('data-avisar'); AV_TIT = AV_TXT = ''; SEC = 'avi'; EST = null; pintar(); }; });
-    document.querySelectorAll('[data-ver]').forEach(function (b) { b.onclick = function () { COMO = b.getAttribute('data-ver'); SEC = 'como'; EST = null; pintar(); }; });
-    if ($('c-sel')) $('c-sel').onchange = function () { COMO = this.value; pintar(); };
-    if (SEC === 'como' && COMO && !(COMO in PAGOS)) cargarPagos(COMO);
-    if ($('recordar')) $('recordar').onclick = function () { var p = PAGOS[COMO]; PARA = COMO; AV_TIT = 'Recordatorio de pago'; AV_TXT = p.aviso; SEC = 'avi'; pintar(); window.scrollTo(0, 0); };
+    if ($('recordar')) $('recordar').onclick = function () { var c = this.getAttribute('data-cod'), p = PAGOS[c]; PARA = c; AV_TIT = 'Recordatorio de pago'; AV_TXT = p.aviso; SEC = 'avi'; EST = null; pintar(); window.scrollTo(0, 0); };
     var revisar = function (fila, accion) {
       var nota = ((document.querySelector('[data-nota="' + fila + '"]') || {}).value || '').trim(), msj = document.querySelector('[data-msj="' + fila + '"]');
       if (accion === 'Rehacer' && !nota) { msj.textContent = 'Escribe en la nota qué debe rehacer el estudiante.'; return; }
