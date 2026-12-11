@@ -1,4 +1,4 @@
-/* VernetO Académico — app del equipo (directores y docentes) */
+/* VernetO Académico — app del equipo (directores, coordinadores, docentes y auxiliares) */
 (function () {
   'use strict';
   var API = self.MP_API, APP = self.APP_ALUMNO;
@@ -58,7 +58,7 @@
   function cargar() {
     if (!K) { $('vista').innerHTML = '<div class="card"><h3>Enlace personal</h3><p>Abre el enlace personal que te envió la dirección. Después de abrirlo una vez, puedes instalar la app y entrar directamente.</p></div>'; return; }
     enviar({ a: 'acadInicio' }).then(function (d) {
-      D = d; $('yo').textContent = d.yo.nombre + ' · ' + (d.yo.director ? 'Dirección' : 'Equipo docente');
+      D = d; $('yo').textContent = d.yo.nombre + ' · ' + (d.yo.director ? 'Dirección' : d.yo.rol + (d.yo.grupos.length ? ' · ' + d.yo.grupos.join(', ') : ''));
       pintar();
     }).catch(function (e) {
       $('vista').innerHTML = '<div class="aviso bad">' + esc(e.message) + '</div><button class="btn sec" id="reint">Reintentar</button>';
@@ -67,7 +67,7 @@
   }
   function pintarTabs() {
     var t = $('tabs'), n = D.porRevisar.length;
-    var secs = [['rev', 'Por revisar' + (n ? '<span class="n">' + n + '</span>' : '')], ['est', 'Integrantes'], ['avi', 'Avisos']];
+    var secs = [['rev', 'Por revisar' + (n ? '<span class="n">' + n + '</span>' : '')], ['est', 'Integrantes'], ['asi', 'Asistencias'], ['avi', 'Avisos']];
     t.classList.remove('oculto');
     t.innerHTML = secs.map(function (s) { return '<button data-s="' + s[0] + '" class="' + (SEC === s[0] ? 'on' : '') + '">' + s[1] + '</button>'; }).join('');
     t.querySelectorAll('button').forEach(function (b) { b.onclick = function () { SEC = b.getAttribute('data-s'); EST = null; pintar(); window.scrollTo(0, 0); }; });
@@ -78,6 +78,7 @@
     if (SEC === 'rev') h = vistaRevisar();
     else if (SEC === 'est') h = EST ? vistaEstudiante() : vistaEstudiantes();
     else if (SEC === 'avi') h = vistaAvisos();
+    else if (SEC === 'asi') h = vistaAsist();
     $('vista').innerHTML = h;
     enlazar();
   }
@@ -91,6 +92,7 @@
     if (x.nota && x.estado !== 'Por revisar') h += '<div class="small muted" style="margin-top:6px">Nota: ' + esc(x.nota) + '</div>';
     if (x.equipo) h += '<div class="small equipo">' + esc(x.equipo) + '</div>';
     if (conAcciones && x.estado === 'Por revisar') {
+      if (D.yo.aux) return h + '</div>';
       h += '<label class="small">Nota (opcional para aprobar; necesaria para rehacer)<textarea data-nota="' + x.fila + '" placeholder="Comentario para el estudiante o para la dirección"></textarea></label><div class="acciones">';
       if (D.yo.director) h += '<button class="btn ok" data-aprobar="' + x.fila + '">Aprobado</button><button class="btn mal" data-rehacer="' + x.fila + '">Rehacer</button>';
       h += '<button class="btn sec" data-revise="' + x.fila + '">Lo revisé</button></div><div class="small" data-msj="' + x.fila + '"></div>';
@@ -98,7 +100,7 @@
     return h + '</div>';
   }
   function vistaRevisar() {
-    var h = '<div class="card"><div class="small">' + (D.yo.director
+    var h = '<div class="card"><div class="small">' + (D.yo.aux ? 'Entregas de tus grupos. Como Auxiliar puedes verlas y abrir los archivos; si quieres comentar algo, envía un aviso al coordinador.' : D.yo.director
       ? 'Entregas que llegaron desde la app. «Aprobado» las aprueba y avisa al estudiante; «Rehacer» las devuelve con tu nota. «Lo revisé» deja tu comentario para la dirección.'
       : 'Entregas que llegaron desde la app. Puedes abrir los archivos y dejar «Lo revisé» con tu comentario: la dirección recibe el aviso. La aprobación la hace la dirección.') + '</div></div>';
     if (!D.porRevisar.length) h += '<div class="card"><div class="vacio">No hay entregas por revisar.</div></div>';
@@ -113,7 +115,7 @@
   var ABIERTOS = {}, FILTRO = '';
   function personas() {
     var g = [['Estudiantes', D.estudiantes.map(function (e) { e.tipo = 'est'; return e; })]];
-    if (D.yo.director) {
+    if (D.asociados) {
       var as = D.asociados || [];
       g.push(['Asociados Activos', as.filter(function (x) { return x.grupo === 'Activo'; })]);
       g.push(['Asociados Libres', as.filter(function (x) { return x.grupo === 'Libre'; })]);
@@ -142,8 +144,8 @@
     var h = '<button class="volver" id="volver">‹ Volver a la lista</button><div class="card"><h3>' + esc(e.nombre) + '</h3><div class="small muted">' + esc(e.codigo) + ' · ' + esc(e.grupo || '—') +
       (e.semestre ? ' · Semestre en curso: ' + esc(e.semestre) : '') + '</div>' +
       (e.tipo !== 'est' ? '' : a.legajo ? '<div style="margin-top:8px"><a href="' + esc(a.legajo) + '" target="_blank" rel="noopener">Abrir su legajo</a></div>' : '<div class="small muted" style="margin-top:8px">Sin legajo vinculado.</div>') +
-      '<div class="acciones"><button class="btn sec" data-avisar="' + esc(e.codigo) + '">Enviarle un aviso</button>' + '</div></div>';
-    if (e.tipo !== 'est') return h + tarjetaPagos(e.codigo);
+      (D.yo.aux ? '' : '<div class="acciones"><button class="btn sec" data-avisar="' + esc(e.codigo) + '">Enviarle un aviso</button>' + '</div>') + '</div>';
+    if (e.tipo !== 'est') return h + (D.yo.director ? tarjetaPagos(e.codigo) : '');
     h += '<div class="card"><h2>Semestres</h2>' + a.semestres.map(function (s) {
       return '<div class="sem" style="border-color:' + (TONO[s.color] || '#ccc') + '"><b>' + esc(s.color) + '</b> <span class="small muted">' + (s.cursado ? 'Cursado ' + esc(s.cursado) : 'Sin cursar') + '</span>' +
         s.modulos.map(function (m) { return '<div class="fila"><div class="l small">' + esc(m.cod) + '. ' + esc(m.nombre) + '</div>' + chip(m.estado) + '</div>'; }).join('') + '</div>';
@@ -177,15 +179,59 @@
   // ---------------------------------------------------------------- avisos firmados
   var PARA = '', AV_TIT = '', AV_TXT = '', PAGOS = {};
   function vistaAvisos() {
-    var ops = (PARA && !D.estudiantes.concat(D.asociados || []).some(function (e) { return e.codigo === PARA; }) && GRUPOS.indexOf(PARA) < 0 ? '<option value="' + esc(PARA) + '" selected>' + esc(((D.padron || []).filter(function (p) { return p.codigo === PARA; })[0] || { nombre: PARA }).nombre) + '</option>' : '') +
-      '<optgroup label="Grupos">' + GRUPOS.map(function (g) { return '<option value="' + g + '"' + (PARA === g ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</optgroup>' +
-      '<optgroup label="Un estudiante">' + D.estudiantes.map(function (e) { return '<option value="' + esc(e.codigo) + '"' + (PARA === e.codigo ? ' selected' : '') + '>' + esc(e.nombre) + '</option>'; }).join('') + '</optgroup>';
-    if ((D.asociados || []).length) ops += '<optgroup label="Un asociado">' + D.asociados.map(function (e) { return '<option value="' + esc(e.codigo) + '"' + (PARA === e.codigo ? ' selected' : '') + '>' + esc(e.nombre) + '</option>'; }).join('') + '</optgroup>';
-    return '<div class="card"><h2>Enviar un aviso</h2><div class="small muted">Llega a la app de los destinatarios (y a su celular, si activaron los avisos), firmado con tu nombre.</div>' +
+    var sel = function (v, t) { return '<option value="' + esc(v) + '"' + (PARA === v ? ' selected' : '') + '>' + esc(t) + '</option>'; }, ops = '';
+    if (D.yo.aux) {
+      if (!D.yo.coordinadores.length) return '<div class="card"><h2>Enviar un aviso</h2><div class="vacio">Tu grupo todavía no tiene un coordinador cargado. Pídele a la dirección que lo asigne.</div></div>';
+      ops = D.yo.coordinadores.map(function (c) { return sel(c.codigo, c.nombre + ' (coordinador · ' + c.grupos.join(', ') + ')'); }).join('');
+    } else {
+      var dest = D.yo.destinos;
+      ops = (D.yo.director && PARA && !D.estudiantes.concat(D.asociados || []).some(function (e) { return e.codigo === PARA; }) && dest.indexOf(PARA) < 0 ? sel(PARA, ((D.padron || []).filter(function (p) { return p.codigo === PARA; })[0] || { nombre: PARA }).nombre) : '') +
+        (dest.length ? '<optgroup label="Grupos">' + dest.map(function (g) { return sel(g, g); }).join('') + '</optgroup>' : '') +
+        (D.estudiantes.length ? '<optgroup label="Un estudiante">' + D.estudiantes.map(function (e) { return sel(e.codigo, e.nombre); }).join('') + '</optgroup>' : '');
+      if ((D.asociados || []).length) ops += '<optgroup label="Un asociado">' + D.asociados.map(function (e) { return sel(e.codigo, e.nombre); }).join('') + '</optgroup>';
+    }
+    return '<div class="card"><h2>Enviar un aviso</h2><div class="small muted">' + (D.yo.aux ? 'Como Auxiliar puedes enviar avisos al coordinador de tu grupo.' : 'Llega a la app de los destinatarios (y a su celular, si activaron los avisos), firmado con tu nombre.') + '</div>' +
       '<label>Para<select id="a-para">' + ops + '</select></label><label>Título<input id="a-tit" maxlength="120" placeholder="Por ejemplo: Vencimiento del trabajo escrito" value="' + esc(AV_TIT) + '"></label>' +
       '<label>Texto<textarea id="a-txt" maxlength="1500" placeholder="Escribe el aviso">' + esc(AV_TXT) + '</textarea></label>' +
-      '<div class="small muted" style="margin-top:6px">Se firmará: — ' + esc(D.yo.nombre) + (D.yo.director ? ', Dirección' : ', equipo docente') + '</div>' +
+      '<div class="small muted" style="margin-top:6px">Se firmará: — ' + esc(D.yo.nombre) + ', ' + esc(D.yo.firma) + '</div>' +
       '<button class="btn" id="a-enviar" style="width:100%;margin-top:12px">Enviar aviso</button><div id="a-msj" class="small" style="margin-top:8px"></div></div>';
+  }
+
+  // ---------------------------------------------------------------- asistencias
+  var AS_G = '', AS = {};
+  function vistaAsist() {
+    var gs = D.yo.director ? ['OnlineAM', 'OnlinePM', 'Presencial', 'Avanzado', 'EscenARios'] : D.yo.grupos;
+    if (!gs.length) return '<div class="card"><div class="vacio">No tienes grupos asignados. Pídele a la dirección que los marque en la pestaña «Equipo».</div></div>';
+    if (gs.indexOf(AS_G) < 0) AS_G = gs[0];
+    var h = '<div class="card"><h2>Asistencias</h2><div class="small muted">Al final del semestre, el coordinador marca por estudiante y por materia si aprobó la asistencia. En el Avanzado, al final del año, se cargan los encuentros asistidos y facilitados. Solo el coordinador del grupo o la dirección pueden cargar y corregir.</div>' +
+      '<label>Grupo<select id="as-g">' + gs.map(function (g) { return '<option' + (g === AS_G ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></label></div>';
+    var x = AS[AS_G];
+    if (!x) { cargarAsist(AS_G); return h + '<div class="card"><div class="vacio">Cargando…</div></div>'; }
+    if (x.error) return h + '<div class="aviso bad">' + esc(x.error) + '</div>';
+    var ro = x.edita ? '' : ' disabled';
+    h += '<div class="card"><div class="small"><b>' + (x.tipo === 'avanzado' ? 'Ciclo ' : 'Semestre ') + esc(x.periodo) + '</b>' + (x.edita ? '' : ' · solo lectura') + '</div></div>';
+    if (!x.filas.length) return h + '<div class="card"><div class="vacio">No hay integrantes en este grupo.</div></div>';
+    if (x.tipo === 'avanzado') {
+      h += '<div class="card">' + x.filas.map(function (f, i) {
+        return '<div class="fila"><div class="l small"><b>' + esc(f.nombre) + '</b><div class="muted">' + esc(f.codigo) + ' · ' + esc(f.cond) + '</div></div>' +
+          '<label class="small" style="width:84px">Asistidos<input type="number" min="0" max="10" data-asis="' + i + '" value="' + esc(f.asis) + '"' + ro + '></label>' +
+          '<label class="small" style="width:84px;margin-left:6px">Facilitados<input type="number" min="0" max="20" data-fac="' + i + '" value="' + esc(f.fac) + '"' + ro + '></label></div>';
+      }).join('') + '</div>';
+    } else {
+      h += x.filas.map(function (f, i) {
+        return '<div class="card"><h3>' + esc(f.nombre) + '</h3><div class="small muted">' + esc(f.codigo) + (f.semestre ? ' · ' + esc(f.semestre) : '') + '</div>' +
+          (f.materias.length ? f.materias.map(function (m, j) {
+            return '<div class="fila"><div class="l small">' + esc(m.materia) + (m.por ? '<div class="muted">' + esc(m.por) + '</div>' : '') + '</div><select data-mat="' + i + '-' + j + '" style="width:110px"' + ro + '>' +
+              ['', 'Sí', 'No'].map(function (v) { return '<option value="' + v + '"' + (m.valor === v ? ' selected' : '') + '>' + (v || '—') + '</option>'; }).join('') + '</select></div>';
+          }).join('') : '<div class="small muted" style="margin-top:6px">Falta su semestre en curso en el Seguimiento.</div>') + '</div>';
+      }).join('');
+    }
+    if (x.edita) h += '<button class="btn" id="as-guardar" style="width:100%">Guardar asistencias</button><div id="as-msj" class="small" style="margin-top:8px"></div>';
+    return h;
+  }
+  function cargarAsist(g) {
+    enviar({ a: 'acadAsistencia', g: g }).then(function (d) { AS[g] = d; if (SEC === 'asi') pintar(); })
+      .catch(function (e) { AS[g] = { error: e.message }; if (SEC === 'asi') pintar(); });
   }
 
   // ---------------------------------------------------------------- estado financiero (dirección)
@@ -232,6 +278,17 @@
     document.querySelectorAll('[data-aprobar]').forEach(function (b) { b.onclick = function () { revisar(+b.getAttribute('data-aprobar'), 'Aprobado'); }; });
     document.querySelectorAll('[data-rehacer]').forEach(function (b) { b.onclick = function () { revisar(+b.getAttribute('data-rehacer'), 'Rehacer'); }; });
     document.querySelectorAll('[data-revise]').forEach(function (b) { b.onclick = function () { revisar(+b.getAttribute('data-revise'), 'revise'); }; });
+    if ($('as-g')) $('as-g').onchange = function () { AS_G = this.value; pintar(); };
+    if ($('as-guardar')) $('as-guardar').onclick = function () {
+      var bt = this, x = AS[AS_G], filas = [];
+      if (x.tipo === 'avanzado') x.filas.forEach(function (f, i) { filas.push({ c: f.codigo, asis: document.querySelector('[data-asis="' + i + '"]').value, fac: document.querySelector('[data-fac="' + i + '"]').value }); });
+      else x.filas.forEach(function (f, i) { f.materias.forEach(function (m, j) { filas.push({ c: f.codigo, materia: m.materia, valor: document.querySelector('[data-mat="' + i + '-' + j + '"]').value }); }); });
+      bt.disabled = true; $('as-msj').textContent = 'Guardando…';
+      enviar({ a: 'acadAsistenciaGuardar', g: AS_G, filas: filas }).then(function (d) {
+        delete AS[AS_G]; pintar(); setTimeout(function () { if ($('as-msj')) $('as-msj').innerHTML = '<span style="color:#1e6b3a">Guardado: ' + d.n + ' cambio(s).</span>'; }, 0);
+        var g = AS_G; enviar({ a: 'acadAsistencia', g: g }).then(function (r) { AS[g] = r; if (SEC === 'asi') { pintar(); if ($('as-msj')) $('as-msj').innerHTML = '<span style="color:#1e6b3a">Guardado: ' + d.n + ' cambio(s).</span>'; } });
+      }).catch(function (e) { $('as-msj').textContent = e.message; bt.disabled = false; });
+    };
     if ($('a-enviar')) $('a-enviar').onclick = function () {
       var bt = this, para = $('a-para').value, tit = $('a-tit').value.trim(), txt = $('a-txt').value.trim();
       if (!tit || !txt) { $('a-msj').textContent = 'Completa el título y el texto.'; return; }
