@@ -223,7 +223,7 @@
           (f.materias.length ? f.materias.map(function (m, j) {
             return '<div class="fila"><div class="l small">' + esc(m.materia) + (m.por ? '<div class="muted">' + esc(m.por) + '</div>' : '') + '</div><select data-mat="' + i + '-' + j + '" style="width:110px"' + ro + '>' +
               ['', 'Sí', 'No'].map(function (v) { return '<option value="' + v + '"' + (m.valor === v ? ' selected' : '') + '>' + (v || '—') + '</option>'; }).join('') + '</select></div>';
-          }).join('') : '<div class="small muted" style="margin-top:6px">Falta su semestre en curso en el Seguimiento.</div>') + '</div>';
+          }).join('') : '<div class="small muted" style="margin-top:6px">No cursa materias este semestre.</div>') + '</div>';
       }).join('');
     }
     if (x.edita) h += '<button class="btn" id="as-guardar" style="width:100%">Guardar asistencias</button><div id="as-msj" class="small" style="margin-top:8px"></div>';
